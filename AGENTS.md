@@ -1,0 +1,23 @@
+# AGENTS.md
+
+## Stack & running
+
+- Vanilla HTML5 Canvas + ES6 JS, zero dependencies, no bundler, no build/test/lint config. Do not add tooling unless asked.
+- Entry point is `index.html`, which loads `game.js` as a classic (non-module) script. `game.js` runs immediately on load and expects `<canvas id="canvas" width="800" height="600">` to exist.
+- Run manually by opening `index.html` in a browser or `npx serve .`. There is no automated test suite; verify gameplay changes in a browser (or with a headless browser smoke check).
+
+## Code layout
+
+- Everything lives in `game.js` (~600 lines): input handling, `Bullet`/`Asteroid`/`ShootingStar`/`Ship`/`Particle` classes, the `POWERUP_DEFS` registry, game state (`ship`, `bullets`, `asteroids`, `particles`, `activePowerups`, `starTimer`, `score`, `lives`, `level`, `state`), `update(dt)`, `draw()`, and the `requestAnimationFrame` loop.
+- No exports or modules; classes/functions are top-level globals in one script. Keep changes in this file structure rather than splitting into modules.
+- `state` is one of `'playing' | 'dead' | 'gameover'`. Game flow: `initGame()` -> `update(dt)` -> `nextLevel()` when no normal asteroids remain (shooting stars don't count); `killShip()` sets `'dead'` with a 2s `deadTimer` or `'gameover'` at 0 lives.
+- `dt` is clamped to `0.05`s in `loop()`. Gameplay is toroidal via `wrap(v, max)` and the fixed `W = 800`, `H = 600` (must match the canvas attributes in `index.html`).
+
+## Conventions & gotchas
+
+- UI text, comments, and README are in Spanish; game HUD/overlays use Spanish strings (`NIVEL`, `PUNTAJE`, `VELOCIDAD`, `ESPACIO PARA REINICIAR`). Keep new user-facing text consistent.
+- Input uses `e.code` (`ArrowLeft`, `ArrowRight`, `ArrowUp`, `Space`) with `keys` for held state and `justPressed`/`pressed(code)` for one-shot actions.
+- Asteroid sizes are 1 (small), 2 (medium), 3 (large), indexed in `RADII`, `SPEEDS`, and `POINTS`; each instance carries `points` and `kind` (`'normal'` or `'estrella'`). `split()` spawns two of `size - 1`; `ShootingStar.split()` returns `[]`.
+- Power-ups are data-driven: add an entry to `POWERUP_DEFS` with `duration`, `label`, `trigger`, and `modifiers` (plus optional `onActivate`/`onExpire`). Current dispatch is `onAsteroidDestroyed(a)`; new trigger events must be emitted from the relevant game-flow point. Active effects live in `activePowerups` (Map id -> seconds), refresh instead of stacking, are cleared by `killShip()`, and HUD timer lines are drawn generically from that map.
+- `ShootingStar` lives inside the `asteroids` array (so bullet/ship collisions reuse the same code) with `kind === 'estrella'`, 150 points, a 7s lifetime, and periodic spawns via `updateStarSpawn()` (first at 8s, then every 12–20s, max one alive). Level completion ignores it and `nextLevel()` clears pending stars.
+- README and `game.js` are in sync for power-ups and the shooting star; keep both updated when adding new power-ups or triggers.

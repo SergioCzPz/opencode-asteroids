@@ -68,6 +68,8 @@ class Asteroid {
     this.y    = y;
     this.size = size;
     this.radius = RADII[size];
+    this.points = POINTS[size];
+    this.kind   = 'normal';   // 'normal' | 'estrella'
     this.dead = false;
 
     const angle = rand(0, Math.PI * 2);
@@ -118,6 +120,82 @@ class Asteroid {
   }
 }
 
+// ── Estrella fugaz ────────────────────────────────────────────────────────────
+// Asteroide especial que aparece periódicamente, cruza el campo y se autodestruye
+// si nadie la alcanza. No se parte ni bloquea el fin del nivel.
+class ShootingStar extends Asteroid {
+  constructor() {
+    const side   = randInt(0, 3);
+    const margin = 2;
+    let x, y, angle;
+
+    if (side === 0) {          // borde superior
+      x = rand(0, W); y = margin;
+      angle = rand(Math.PI * 0.25, Math.PI * 0.75);
+    } else if (side === 1) {   // borde derecho
+      x = W - margin; y = rand(0, H);
+      angle = rand(Math.PI * 0.75, Math.PI * 1.25);
+    } else if (side === 2) {   // borde inferior
+      x = rand(0, W); y = H - margin;
+      angle = rand(Math.PI * 1.25, Math.PI * 1.75);
+    } else {                   // borde izquierdo
+      x = margin; y = rand(0, H);
+      angle = rand(Math.PI * 1.75, Math.PI * 2.25);
+    }
+
+    super(x, y, 1);
+    this.kind   = 'estrella';
+    this.points = 150;
+    this.radius = 14;
+    this.ttl    = 7;   // segundos antes de desaparecer
+
+    const speed = rand(200, 260);
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+  }
+
+  update(dt) {
+    super.update(dt);
+    this.ttl -= dt;
+    if (this.ttl <= 0) this.dead = true;
+  }
+
+  split() { return []; }
+
+  draw() {
+    const speed = Math.hypot(this.vx, this.vy) || 1;
+    const tailX = this.x - (this.vx / speed) * 52;
+    const tailY = this.y - (this.vy / speed) * 52;
+
+    ctx.save();
+
+    // Estela en degradado, opuesta a la dirección de avance
+    const grad = ctx.createLinearGradient(this.x, this.y, tailX, tailY);
+    grad.addColorStop(0, 'rgba(255, 217, 77, 0.9)');
+    grad.addColorStop(1, 'rgba(255, 217, 77, 0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth   = 3;
+    ctx.lineCap     = 'round';
+    ctx.beginPath();
+    ctx.moveTo(this.x, this.y);
+    ctx.lineTo(tailX, tailY);
+    ctx.stroke();
+
+    // Cabeza brillante
+    ctx.fillStyle = '#ffd94d';
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
+
 // ── Ship ──────────────────────────────────────────────────────────────────────
 class Ship {
   constructor() { this.reset(); }
@@ -140,8 +218,8 @@ class Ship {
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
 
-    const ROT   = 3.5;   // rad/s
-    const THRUST = 260;  // px/s²
+    const ROT    = 3.5;                            // rad/s
+    const THRUST = 260 * statMultiplier('thrust'); // px/s² (×2 con "velocidad")
     const DRAG   = 0.987;
 
     if (keys['ArrowLeft'])  this.angle -= ROT * dt;
@@ -189,11 +267,12 @@ class Ship {
     ctx.closePath();
     ctx.stroke();
 
-    // Llama del propulsor
+    // Llama del propulsor (más larga con el power-up "velocidad")
     if (this.thrusting && Math.random() > 0.35) {
+      const flame = rand(6, 14) * (statMultiplier('thrust') > 1 ? 1.6 : 1);
       ctx.beginPath();
       ctx.moveTo(-8, -4);
-      ctx.lineTo(-8 - rand(6, 14), 0);
+      ctx.lineTo(-8 - flame, 0);
       ctx.lineTo(-8,  4);
       ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
       ctx.stroke();
@@ -240,6 +319,72 @@ let ship, bullets, asteroids, particles;
 let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
+let starTimer;  // cuenta atrás para la próxima estrella fugaz
+
+// ── Power-ups ─────────────────────────────────────────────────────────────────
+// Registro declarativo: cada power-up define su disparador, duración y efectos.
+// Para agregar uno nuevo basta con añadir otra entrada; si el disparador no es
+// "asteroide destruido", emite el evento desde el punto del juego que corresponda.
+const POWERUP_DEFS = {
+  velocidad: {
+    duration: 5,
+    label: 'VELOCIDAD',
+    trigger: { event: 'asteroidDestroyed', asteroidKind: 'estrella' },
+    modifiers: { thrust: 2 },   // multiplicador de empuje
+  },
+};
+
+let activePowerups = new Map();  // id -> segundos restantes
+
+function activatePowerup(id) {
+  const def = POWERUP_DEFS[id];
+  if (!def) return;
+  activePowerups.set(id, def.duration);  // si ya estaba activo, refresca el tiempo
+  if (def.onActivate) def.onActivate(ship);
+}
+
+function clearPowerups() {
+  activePowerups.clear();
+}
+
+function updatePowerups(dt) {
+  for (const [id, remaining] of activePowerups) {
+    const left = remaining - dt;
+    if (left > 0) {
+      activePowerups.set(id, left);
+    } else {
+      activePowerups.delete(id);
+      const def = POWERUP_DEFS[id];
+      if (def.onExpire) def.onExpire(ship);
+    }
+  }
+}
+
+function statMultiplier(stat) {
+  let mult = 1;
+  for (const [id, def] of Object.entries(POWERUP_DEFS)) {
+    if (activePowerups.has(id) && def.modifiers && def.modifiers[stat] !== undefined)
+      mult *= def.modifiers[stat];
+  }
+  return mult;
+}
+
+function onAsteroidDestroyed(a) {
+  for (const [id, def] of Object.entries(POWERUP_DEFS)) {
+    const t = def.trigger;
+    if (t && t.event === 'asteroidDestroyed' && t.asteroidKind === a.kind)
+      activatePowerup(id);
+  }
+}
+
+// Estrella fugaz: máximo una a la vez, con aparición periódica.
+function updateStarSpawn(dt) {
+  starTimer -= dt;
+  if (starTimer > 0) return;
+  if (!asteroids.some(a => a.kind === 'estrella'))
+    asteroids.push(new ShootingStar());
+  starTimer = rand(12, 20);
+}
 
 function spawnAsteroids(count) {
   const SAFE_DIST = 130;
@@ -258,6 +403,8 @@ function initGame() {
   bullets   = [];
   asteroids = [];
   particles = [];
+  activePowerups = new Map();
+  starTimer = 8;   // primera estrella fugaz a los ~8 s
   score  = 0;
   lives  = 3;
   level  = 1;
@@ -269,6 +416,7 @@ function nextLevel() {
   level++;
   bullets   = [];
   particles = [];
+  asteroids = [];   // descarta estrellas fugaces pendientes
   ship.reset();
   spawnAsteroids(3 + level);
 }
@@ -281,6 +429,7 @@ function killShip() {
   explode(ship.x, ship.y, 14);
   ship.dead = true;
   lives--;
+  clearPowerups();
   if (lives <= 0) {
     state = 'gameover';
   } else {
@@ -317,6 +466,9 @@ function update(dt) {
   asteroids.forEach(a => a.update(dt));
   particles.forEach(p => p.update(dt));
 
+  updatePowerups(dt);
+  updateStarSpawn(dt);
+
   bullets   = bullets.filter(b => !b.dead);
   particles = particles.filter(p => !p.dead);
 
@@ -327,9 +479,10 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += POINTS[a.size];
-        explode(a.x, a.y, a.size * 5);
+        score += a.points;
+        explode(a.x, a.y, a.kind === 'estrella' ? 14 : a.size * 5);
         newAsteroids.push(...a.split());
+        onAsteroidDestroyed(a);
       }
     }
   }
@@ -346,8 +499,8 @@ function update(dt) {
     }
   }
 
-  // Nivel completado
-  if (asteroids.length === 0) nextLevel();
+  // Nivel completado (las estrellas fugaces no cuentan)
+  if (!asteroids.some(a => a.kind !== 'estrella')) nextLevel();
 }
 
 // ── Draw ──────────────────────────────────────────────────────────────────────
@@ -368,6 +521,31 @@ function drawLifeIcon(x, y) {
   ctx.restore();
 }
 
+function drawPowerupTimers() {
+  const BAR_W = 120;
+  const BAR_H = 5;
+  let y = 46;
+
+  ctx.textAlign = 'left';
+  ctx.font = '13px monospace';
+
+  for (const [id, remaining] of activePowerups) {
+    const def   = POWERUP_DEFS[id];
+    const ratio = Math.max(0, Math.min(1, remaining / def.duration));
+
+    ctx.fillStyle = '#ffd94d';
+    ctx.fillText(`${def.label}  ${Math.ceil(remaining)}s`, 14, y);
+
+    // Pista y relleno que se vacía con el tiempo restante
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.fillRect(14, y + 8, BAR_W, BAR_H);
+    ctx.fillStyle = '#ffd94d';
+    ctx.fillRect(14, y + 8, BAR_W * ratio, BAR_H);
+
+    y += 28;
+  }
+}
+
 function drawHUD() {
   ctx.fillStyle = '#fff';
   ctx.font = '15px monospace';
@@ -381,6 +559,7 @@ function drawHUD() {
   for (let i = 0; i < lives; i++)
     drawLifeIcon(W - 16 - i * 22, 18);
 
+  drawPowerupTimers();
 }
 
 function drawOverlay(title, sub) {

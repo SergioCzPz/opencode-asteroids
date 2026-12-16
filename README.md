@@ -32,14 +32,28 @@ Luego visita `http://localhost:3000`.
 
 ## Puntuación
 
-| Asteroide | Puntos |
-| --------- | ------ |
-| Grande    | 20     |
-| Mediano   | 50     |
-| Pequeño   | 100    |
+| Asteroide      | Puntos |
+| -------------- | ------ |
+| Grande         | 20     |
+| Mediano        | 50     |
+| Pequeño        | 100    |
+| Estrella fugaz | 150    |
+
+## Power-ups
+
+| Power-up  | Efecto               | Duración | Cómo obtenerlo              |
+| --------- | -------------------- | -------- | --------------------------- |
+| Velocidad | Empuje de la nave ×2 | 5 s      | Destruir una estrella fugaz |
+
+Al activarse, el HUD muestra una línea con el nombre del power-up, los segundos restantes y una barra que se vacía con el tiempo. Destruir otra estrella mientras está activo reinicia el contador; morir lo cancela.
+
+Los power-ups se definen de forma declarativa en `POWERUP_DEFS` dentro de `game.js`, con su disparador, duración y modificadores. Agregar uno nuevo no requiere tocar la lógica principal del juego.
 
 ## Características
 
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
+- Estrella fugaz: aparece cada 12–20 s (la primera a los ~8 s), cruza el campo y desaparece si no se destruye
+- Power-up **velocidad**: al destruir una estrella fugaz, la nave propulsa al doble durante 5 s con temporizador en el HUD
+- Sistema de power-ups extensible: se agregan como entradas declarativas en `POWERUP_DEFS`
