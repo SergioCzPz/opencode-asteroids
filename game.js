@@ -196,6 +196,57 @@ class ShootingStar extends Asteroid {
   }
 }
 
+// ── Ítem de power-up ──────────────────────────────────────────────────────────
+// Aparece al azar en el campo y se recoge pasando la nave por encima: no se
+// dispara ni forma parte de `asteroids`, así que las balas lo ignoran y no
+// puede destruir la nave. `powerupId` indica qué entrada de POWERUP_DEFS otorga.
+class Pickup {
+  constructor(x, y, powerupId) {
+    this.x = x;
+    this.y = y;
+    this.powerupId = powerupId;
+    this.radius = 16;
+    this.ttl    = 10;   // segundos antes de desvanecerse
+    this.dead   = false;
+    this.rot    = rand(0, Math.PI * 2);
+  }
+
+  update(dt) {
+    this.rot += 2.2 * dt;
+    this.ttl -= dt;
+    if (this.ttl <= 0) this.dead = true;
+  }
+
+  draw() {
+    // Parpadeo de aviso en los últimos 2 s
+    if (this.ttl < 2 && Math.floor(this.ttl * 8) % 2 === 0) return;
+
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    // Anillo pulsante
+    const pulse = 1 + Math.sin(this.rot * 2) * 0.12;
+    ctx.strokeStyle = '#4dd2ff';
+    ctx.lineWidth   = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Doble chevron giratorio (símbolo de velocidad)
+    ctx.rotate(this.rot);
+    ctx.lineJoin = 'round';
+    for (const ox of [-5, 3]) {
+      ctx.beginPath();
+      ctx.moveTo(ox - 3, -7);
+      ctx.lineTo(ox + 5,  0);
+      ctx.lineTo(ox - 3,  7);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
+
 // ── Ship ──────────────────────────────────────────────────────────────────────
 class Ship {
   constructor() { this.reset(); }
@@ -315,11 +366,12 @@ class Particle {
 }
 
 // ── Estado del juego ──────────────────────────────────────────────────────────
-let ship, bullets, asteroids, particles;
+let ship, bullets, asteroids, pickups, particles;
 let score, lives, level;
 let state;      // 'playing' | 'dead' | 'gameover'
 let deadTimer;
-let starTimer;  // cuenta atrás para la próxima estrella fugaz
+let starTimer;    // cuenta atrás para la próxima estrella fugaz
+let pickupTimer;  // cuenta atrás para el próximo ítem de power-up
 
 // ── Power-ups ─────────────────────────────────────────────────────────────────
 // Registro declarativo: cada power-up define su disparador, duración y efectos.
@@ -329,7 +381,7 @@ const POWERUP_DEFS = {
   velocidad: {
     duration: 5,
     label: 'VELOCIDAD',
-    trigger: { event: 'asteroidDestroyed', asteroidKind: 'estrella' },
+    trigger: { event: 'pickupCollected' },
     modifiers: { thrust: 2 },   // multiplicador de empuje
   },
 };
@@ -377,6 +429,14 @@ function onAsteroidDestroyed(a) {
   }
 }
 
+function onPickupCollected(p) {
+  for (const [id, def] of Object.entries(POWERUP_DEFS)) {
+    const t = def.trigger;
+    if (t && t.event === 'pickupCollected' && id === p.powerupId)
+      activatePowerup(id);
+  }
+}
+
 // Estrella fugaz: máximo una a la vez, con aparición periódica.
 function updateStarSpawn(dt) {
   starTimer -= dt;
@@ -384,6 +444,31 @@ function updateStarSpawn(dt) {
   if (!asteroids.some(a => a.kind === 'estrella'))
     asteroids.push(new ShootingStar());
   starTimer = rand(12, 20);
+}
+
+// Ítem de power-up: máximo uno a la vez, con aparición periódica.
+function updatePickupSpawn(dt) {
+  pickupTimer -= dt;
+  if (pickupTimer > 0) return;
+  if (pickups.length === 0) spawnPickup();
+  pickupTimer = rand(12, 20);
+}
+
+function spawnPickup() {
+  // Cualquier power-up cuyo disparador sea "recogido" puede aparecer como ítem.
+  const ids = Object.entries(POWERUP_DEFS)
+    .filter(([, def]) => def.trigger && def.trigger.event === 'pickupCollected')
+    .map(([id]) => id);
+  if (!ids.length) return;
+
+  const SAFE_DIST = 130;
+  let x, y;
+  do {
+    x = rand(60, W - 60);
+    y = rand(60, H - 60);
+  } while (Math.hypot(x - ship.x, y - ship.y) < SAFE_DIST);
+
+  pickups.push(new Pickup(x, y, ids[randInt(0, ids.length - 1)]));
 }
 
 function spawnAsteroids(count) {
@@ -402,9 +487,11 @@ function initGame() {
   ship          = new Ship();
   bullets   = [];
   asteroids = [];
+  pickups   = [];
   particles = [];
   activePowerups = new Map();
-  starTimer = 8;   // primera estrella fugaz a los ~8 s
+  starTimer   = 8;   // primera estrella fugaz a los ~8 s
+  pickupTimer = 8;   // primer ítem de power-up a los ~8 s
   score  = 0;
   lives  = 3;
   level  = 1;
@@ -417,6 +504,7 @@ function nextLevel() {
   bullets   = [];
   particles = [];
   asteroids = [];   // descarta estrellas fugaces pendientes
+  pickups   = [];   // descarta ítems de power-up pendientes
   ship.reset();
   spawnAsteroids(3 + level);
 }
@@ -464,12 +552,15 @@ function update(dt) {
   ship.update(dt);
   bullets.forEach(b => b.update(dt));
   asteroids.forEach(a => a.update(dt));
+  pickups.forEach(p => p.update(dt));
   particles.forEach(p => p.update(dt));
 
   updatePowerups(dt);
   updateStarSpawn(dt);
+  updatePickupSpawn(dt);
 
   bullets   = bullets.filter(b => !b.dead);
+  pickups   = pickups.filter(p => !p.dead);
   particles = particles.filter(p => !p.dead);
 
   // Bala vs asteroide
@@ -498,6 +589,16 @@ function update(dt) {
       }
     }
   }
+
+  // Nave vs ítem de power-up (se recoge al pasar por encima)
+  for (const p of pickups) {
+    if (!p.dead && dist(ship, p) < ship.radius + p.radius) {
+      p.dead = true;
+      explode(p.x, p.y, 10);
+      onPickupCollected(p);
+    }
+  }
+  pickups = pickups.filter(p => !p.dead);
 
   // Nivel completado (las estrellas fugaces no cuentan)
   if (!asteroids.some(a => a.kind !== 'estrella')) nextLevel();
@@ -578,6 +679,7 @@ function draw() {
 
   particles.forEach(p => p.draw());
   asteroids.forEach(a => a.draw());
+  pickups.forEach(p => p.draw());
   bullets.forEach(b => b.draw());
   ship.draw();
 

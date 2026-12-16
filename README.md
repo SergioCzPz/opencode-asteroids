@@ -41,13 +41,13 @@ Luego visita `http://localhost:3000`.
 
 ## Power-ups
 
-| Power-up  | Efecto               | Duración | Cómo obtenerlo              |
-| --------- | -------------------- | -------- | --------------------------- |
-| Velocidad | Empuje de la nave ×2 | 5 s      | Destruir una estrella fugaz |
+| Power-up  | Efecto               | Duración | Cómo obtenerlo                      |
+| --------- | -------------------- | -------- | ----------------------------------- |
+| Velocidad | Empuje de la nave ×2 | 5 s      | Recoger el ítem al pasar por encima |
 
-Al activarse, el HUD muestra una línea con el nombre del power-up, los segundos restantes y una barra que se vacía con el tiempo. Destruir otra estrella mientras está activo reinicia el contador; morir lo cancela.
+El ítem de power-up aparece al azar en el campo, dura 10 s y se recoge pasando la nave por encima (las balas lo ignoran). Al activarse, el HUD muestra una línea con el nombre del power-up, los segundos restantes y una barra que se vacía con el tiempo. Recoger otro ítem mientras está activo reinicia el contador; morir lo cancela.
 
-Los power-ups se definen de forma declarativa en `POWERUP_DEFS` dentro de `game.js`, con su disparador, duración y modificadores. Agregar uno nuevo no requiere tocar la lógica principal del juego.
+Los power-ups se definen de forma declarativa en `POWERUP_DEFS` dentro de `game.js`, con su disparador, duración y modificadores. Agregar uno nuevo no requiere tocar la lógica principal del juego; si su disparador es `pickupCollected`, aparecerá automáticamente como ítem recogible.
 
 ## Características
 
@@ -55,5 +55,6 @@ Los power-ups se definen de forma declarativa en `POWERUP_DEFS` dentro de `game.
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
 - Estrella fugaz: aparece cada 12–20 s (la primera a los ~8 s), cruza el campo y desaparece si no se destruye
-- Power-up **velocidad**: al destruir una estrella fugaz, la nave propulsa al doble durante 5 s con temporizador en el HUD
+- Ítem de power-up: aparece al azar cada 12–20 s (el primero a los ~8 s), permanece 10 s en el campo y se recoge pasando por encima
+- Power-up **velocidad**: al recoger el ítem, la nave propulsa al doble durante 5 s con temporizador y barra en el HUD
 - Sistema de power-ups extensible: se agregan como entradas declarativas en `POWERUP_DEFS`
