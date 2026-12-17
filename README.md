@@ -24,11 +24,11 @@ Luego visita `http://localhost:3000`.
 
 ## Controles
 
-| Tecla     | Acción     |
-| --------- | ---------- |
-| `←` `→`   | Rotar nave |
-| `↑`       | Propulsar  |
-| `Espacio` | Disparar   |
+| Tecla     | Acción                                            |
+| --------- | ------------------------------------------------- |
+| `←` `→`   | Rotar nave (en el menú de skins, cambiar de skin) |
+| `↑`       | Propulsar                                         |
+| `Espacio` | Disparar (en el menú, confirmar skin y empezar)   |
 
 ## Puntuación
 
@@ -49,8 +49,22 @@ El ítem de power-up aparece al azar en el campo, dura 10 s y se recoge pasando 
 
 Los power-ups se definen de forma declarativa en `POWERUP_DEFS` dentro de `game.js`, con su disparador, duración y modificadores. Agregar uno nuevo no requiere tocar la lógica principal del juego; si su disparador es `pickupCollected`, aparecerá automáticamente como ítem recogible.
 
+## Skins
+
+Todas las skins están disponibles desde el inicio y solo cambian la apariencia de la nave. Al abrir el juego (y al volver al menú tras un game over) se muestra el menú de selección: se elige con `←` `→` y se confirma con `Espacio` para comenzar la partida. La skin elegida se recuerda entre sesiones mediante `localStorage` y el HUD muestra la skin equipada.
+
+| Skin     | Apariencia                         |
+| -------- | ---------------------------------- |
+| Clásica  | Triángulo blanco                   |
+| Neón     | Contorno cian con brillo           |
+| Retro    | Triángulo naranja/rojo con detalle |
+| Fantasma | Contorno punteado                  |
+
+Las skins se definen de forma declarativa en `SKIN_DEFS` dentro de `game.js`: agregar una nueva solo requiere añadir su entrada con `label` y `draw(ctx, ship)`.
+
 ## Características
 
+- Menú de skins al inicio: 4 apariencias de nave seleccionables con `←` `→` y `Espacio`
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
@@ -58,3 +72,4 @@ Los power-ups se definen de forma declarativa en `POWERUP_DEFS` dentro de `game.
 - Ítem de power-up: aparece al azar cada 12–20 s (el primero a los ~8 s), permanece 10 s en el campo y se recoge pasando por encima
 - Power-up **velocidad**: al recoger el ítem, la nave propulsa al doble durante 5 s con temporizador y barra en el HUD
 - Sistema de power-ups extensible: se agregan como entradas declarativas en `POWERUP_DEFS`
+- Sistema de skins extensible: se agregan como entradas declarativas en `SKIN_DEFS`
