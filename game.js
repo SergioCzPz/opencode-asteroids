@@ -262,12 +262,17 @@ class Ship {
     this.invincible    = 3;
     this.shootCooldown = 0;
     this.dead          = false;
+    this.shield        = false;
+    this.shieldFlash   = 0;
+    this.shieldRot     = 0;
   }
 
   update(dt) {
     if (this.dead) return;
     if (this.invincible    > 0) this.invincible    -= dt;
     if (this.shootCooldown > 0) this.shootCooldown -= dt;
+    if (this.shieldFlash   > 0) this.shieldFlash   -= dt;
+    if (this.shield) this.shieldRot += 2.5 * dt;
 
     const ROT    = 3.5;                            // rad/s
     const THRUST = 260 * statMultiplier('thrust'); // px/s² (×2 con "velocidad")
@@ -299,37 +304,65 @@ class Ship {
 
   draw() {
     if (this.dead) return;
-    // Parpadeo durante invencibilidad de reaparición
-    if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
 
-    ctx.save();
-    ctx.translate(this.x, this.y);
-    ctx.rotate(this.angle);
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth   = 1.5;
-    ctx.lineJoin    = 'round';
+    // Parpadeo durante invencibilidad de reaparición (el escudo sigue visible)
+    const blinking = this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0;
 
-    // Silueta clásica: triángulo con muesca trasera
-    ctx.beginPath();
-    ctx.moveTo( 20,  0);   // nariz
-    ctx.lineTo(-12, -9);   // ala izquierda
-    ctx.lineTo( -7,  0);   // muesca trasera
-    ctx.lineTo(-12,  9);   // ala derecha
-    ctx.closePath();
-    ctx.stroke();
+    if (!blinking) {
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(this.angle);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth   = 1.5;
+      ctx.lineJoin    = 'round';
 
-    // Llama del propulsor (más larga con el power-up "velocidad")
-    if (this.thrusting && Math.random() > 0.35) {
-      const flame = rand(6, 14) * (statMultiplier('thrust') > 1 ? 1.6 : 1);
+      // Silueta clásica: triángulo con muesca trasera
       ctx.beginPath();
-      ctx.moveTo(-8, -4);
-      ctx.lineTo(-8 - flame, 0);
-      ctx.lineTo(-8,  4);
-      ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
+      ctx.moveTo( 20,  0);   // nariz
+      ctx.lineTo(-12, -9);   // ala izquierda
+      ctx.lineTo( -7,  0);   // muesca trasera
+      ctx.lineTo(-12,  9);   // ala derecha
+      ctx.closePath();
       ctx.stroke();
+
+      // Llama del propulsor (más larga con el power-up "velocidad")
+      if (this.thrusting && Math.random() > 0.35) {
+        const flame = rand(6, 14) * (statMultiplier('thrust') > 1 ? 1.6 : 1);
+        ctx.beginPath();
+        ctx.moveTo(-8, -4);
+        ctx.lineTo(-8 - flame, 0);
+        ctx.lineTo(-8,  4);
+        ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
+        ctx.stroke();
+      }
+
+      ctx.restore();
     }
 
-    ctx.restore();
+    // Anillo del escudo activo
+    if (this.shield) {
+      const hit = this.shieldFlash > 0;
+      ctx.save();
+      ctx.translate(this.x, this.y);
+      ctx.rotate(this.shieldRot);
+      ctx.strokeStyle = hit ? '#fff' : 'rgba(77, 210, 255, 0.9)';
+      ctx.lineWidth   = hit ? 3 : 2;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Segmentos giratorios para dar sensación de energía
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 16, Math.sin(a) * 16);
+        ctx.lineTo(Math.cos(a) * 20, Math.sin(a) * 20);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
   }
 }
 
@@ -383,6 +416,14 @@ const POWERUP_DEFS = {
     label: 'VELOCIDAD',
     trigger: { event: 'pickupCollected' },
     modifiers: { thrust: 2 },   // multiplicador de empuje
+  },
+  escudo: {
+    duration: 8,
+    label: 'ESCUDO',
+    trigger: { event: 'pickupCollected' },
+    // Sin modifiers: es inmunidad, no un multiplicador de estadística.
+    onActivate(ship) { ship.shield = true; },
+    onExpire(ship)   { ship.shield = false; },
   },
 };
 
@@ -583,11 +624,20 @@ function update(dt) {
   // Nave vs asteroide
   if (ship.invincible <= 0) {
     for (const a of asteroids) {
+      if (a.dead) continue;
       if (dist(ship, a) < ship.radius + a.radius * 0.82) {
-        killShip();
-        break;
+        if (ship.shield) {
+          // El escudo absorbe el impacto: destruye el asteroide sin puntos
+          a.dead = true;
+          ship.shieldFlash = 0.35;
+          explode(a.x, a.y, a.size * 5);
+        } else {
+          killShip();
+          break;
+        }
       }
     }
+    asteroids = asteroids.filter(a => !a.dead);
   }
 
   // Nave vs ítem de power-up (se recoge al pasar por encima)

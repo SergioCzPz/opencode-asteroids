@@ -41,11 +41,14 @@ Luego visita `http://localhost:3000`.
 
 ## Power-ups
 
-| Power-up  | Efecto               | Duración | Cómo obtenerlo                      |
-| --------- | -------------------- | -------- | ----------------------------------- |
-| Velocidad | Empuje de la nave ×2 | 5 s      | Recoger el ítem al pasar por encima |
+| Power-up  | Efecto                                                        | Duración | Cómo obtenerlo                      |
+| --------- | ------------------------------------------------------------- | -------- | ----------------------------------- |
+| Velocidad | Empuje de la nave ×2                                          | 5 s      | Recoger el ítem al pasar por encima |
+| Escudo    | Inmunidad a impactos; absorbe asteroides (sin puntos)         | 8 s      | Recoger el ítem al pasar por encima |
 
 El ítem de power-up aparece al azar en el campo, dura 10 s y se recoge pasando la nave por encima (las balas lo ignoran). Al activarse, el HUD muestra una línea con el nombre del power-up, los segundos restantes y una barra que se vacía con el tiempo. Recoger otro ítem mientras está activo reinicia el contador; morir lo cancela.
+
+El **escudo** se dibuja como un anillo cian giratorio alrededor de la nave. Mientras está activo, la nave no muere al colisionar con asteroides: el asteroide que la alcanza se destruye sin otorgar puntos y el anillo destella en blanco. Está pensado para que futuros proyectiles enemigos también consulten `ship.shield` antes de dañar a la nave.
 
 Los power-ups se definen de forma declarativa en `POWERUP_DEFS` dentro de `game.js`, con su disparador, duración y modificadores. Agregar uno nuevo no requiere tocar la lógica principal del juego; si su disparador es `pickupCollected`, aparecerá automáticamente como ítem recogible.
 
@@ -57,4 +60,5 @@ Los power-ups se definen de forma declarativa en `POWERUP_DEFS` dentro de `game.
 - Estrella fugaz: aparece cada 12–20 s (la primera a los ~8 s), cruza el campo y desaparece si no se destruye
 - Ítem de power-up: aparece al azar cada 12–20 s (el primero a los ~8 s), permanece 10 s en el campo y se recoge pasando por encima
 - Power-up **velocidad**: al recoger el ítem, la nave propulsa al doble durante 5 s con temporizador y barra en el HUD
+- Power-up **escudo**: al recoger el ítem, la nave queda protegida 8 s contra impactos; absorbe asteroides sin puntos y muestra un anillo cian a su alrededor
 - Sistema de power-ups extensible: se agregan como entradas declarativas en `POWERUP_DEFS`
