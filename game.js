@@ -294,6 +294,19 @@ class Ship {
     const NOSE = 21;
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
+
+    // Triple disparo: 3 balas paralelas en línea transversal (una al morro y dos a los lados)
+    if (activePowerups.has('tripleShot')) {
+      const SPREAD = 10;
+      const px = Math.cos(this.angle + Math.PI / 2);
+      const py = Math.sin(this.angle + Math.PI / 2);
+      return [
+        new Bullet(ox + px * SPREAD, oy + py * SPREAD, this.angle),
+        new Bullet(ox, oy, this.angle),
+        new Bullet(ox - px * SPREAD, oy - py * SPREAD, this.angle),
+      ];
+    }
+
     return [new Bullet(ox, oy, this.angle)];
   }
 
@@ -383,6 +396,12 @@ const POWERUP_DEFS = {
     label: 'VELOCIDAD',
     trigger: { event: 'pickupCollected' },
     modifiers: { thrust: 2 },   // multiplicador de empuje
+  },
+  tripleShot: {
+    duration: 5,
+    label: 'TRIPLE DISPARO',
+    trigger: { event: 'pickupCollected' },
+    // Sin modifiers: no multiplica un stat, cambia la lógica de disparo (Ship.tryShoot)
   },
 };
 

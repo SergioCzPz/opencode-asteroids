@@ -41,9 +41,10 @@ Luego visita `http://localhost:3000`.
 
 ## Power-ups
 
-| Power-up  | Efecto               | Duración | Cómo obtenerlo                      |
-| --------- | -------------------- | -------- | ----------------------------------- |
-| Velocidad | Empuje de la nave ×2 | 5 s      | Recoger el ítem al pasar por encima |
+| Power-up       | Efecto                      | Duración | Cómo obtenerlo                      |
+| -------------- | --------------------------- | -------- | ----------------------------------- |
+| Velocidad      | Empuje de la nave ×2        | 5 s      | Recoger el ítem al pasar por encima |
+| Triple disparo | Dispara 3 balas en paralelo | 5 s      | Recoger el ítem al pasar por encima |
 
 El ítem de power-up aparece al azar en el campo, dura 10 s y se recoge pasando la nave por encima (las balas lo ignoran). Al activarse, el HUD muestra una línea con el nombre del power-up, los segundos restantes y una barra que se vacía con el tiempo. Recoger otro ítem mientras está activo reinicia el contador; morir lo cancela.
 
@@ -57,4 +58,5 @@ Los power-ups se definen de forma declarativa en `POWERUP_DEFS` dentro de `game.
 - Estrella fugaz: aparece cada 12–20 s (la primera a los ~8 s), cruza el campo y desaparece si no se destruye
 - Ítem de power-up: aparece al azar cada 12–20 s (el primero a los ~8 s), permanece 10 s en el campo y se recoge pasando por encima
 - Power-up **velocidad**: al recoger el ítem, la nave propulsa al doble durante 5 s con temporizador y barra en el HUD
+- Power-up **triple disparo**: al recoger el ítem, cada disparo emite 3 balas paralelas durante 5 s con temporizador y barra en el HUD
 - Sistema de power-ups extensible: se agregan como entradas declarativas en `POWERUP_DEFS`
