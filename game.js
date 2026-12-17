@@ -262,6 +262,7 @@ class Ship {
     this.invincible    = 3;
     this.shootCooldown = 0;
     this.dead          = false;
+    this.skinId        = selectedSkinId;
   }
 
   update(dt) {
@@ -315,33 +316,11 @@ class Ship {
     // Parpadeo durante invencibilidad de reaparición
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0) return;
 
+    const skin = SKIN_DEFS[this.skinId] || SKIN_DEFS[SKIN_IDS[0]];
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
-    ctx.strokeStyle = '#fff';
-    ctx.lineWidth   = 1.5;
-    ctx.lineJoin    = 'round';
-
-    // Silueta clásica: triángulo con muesca trasera
-    ctx.beginPath();
-    ctx.moveTo( 20,  0);   // nariz
-    ctx.lineTo(-12, -9);   // ala izquierda
-    ctx.lineTo( -7,  0);   // muesca trasera
-    ctx.lineTo(-12,  9);   // ala derecha
-    ctx.closePath();
-    ctx.stroke();
-
-    // Llama del propulsor (más larga con el power-up "velocidad")
-    if (this.thrusting && Math.random() > 0.35) {
-      const flame = rand(6, 14) * (statMultiplier('thrust') > 1 ? 1.6 : 1);
-      ctx.beginPath();
-      ctx.moveTo(-8, -4);
-      ctx.lineTo(-8 - flame, 0);
-      ctx.lineTo(-8,  4);
-      ctx.strokeStyle = 'rgba(255, 130, 0, 0.85)';
-      ctx.stroke();
-    }
-
+    skin.draw(ctx, this);
     ctx.restore();
   }
 }
@@ -381,7 +360,7 @@ class Particle {
 // ── Estado del juego ──────────────────────────────────────────────────────────
 let ship, bullets, asteroids, pickups, particles;
 let score, lives, level;
-let state;      // 'playing' | 'dead' | 'gameover'
+let state;      // 'menu' | 'playing' | 'dead' | 'gameover'
 let deadTimer;
 let starTimer;    // cuenta atrás para la próxima estrella fugaz
 let pickupTimer;  // cuenta atrás para el próximo ítem de power-up
@@ -454,6 +433,195 @@ function onPickupCollected(p) {
     if (t && t.event === 'pickupCollected' && id === p.powerupId)
       activatePowerup(id);
   }
+}
+
+// ── Skins de la nave ──────────────────────────────────────────────────────────
+// Registro declarativo: cada skin define cómo se dibuja la nave (ya trasladada
+// y rotada al centro/orientación de la nave). Todas están disponibles desde el
+// inicio y se eligen en el menú (estado 'menu').
+function drawThrustFlame(ctx, ship, color = 'rgba(255, 130, 0, 0.85)') {
+  // Llama del propulsor (más larga con el power-up "velocidad")
+  if (!ship.thrusting || Math.random() <= 0.35) return;
+  const flame = rand(6, 14) * (statMultiplier('thrust') > 1 ? 1.6 : 1);
+  ctx.beginPath();
+  ctx.moveTo(-8, -4);
+  ctx.lineTo(-8 - flame, 0);
+  ctx.lineTo(-8,  4);
+  ctx.strokeStyle = color;
+  ctx.lineWidth   = 1.5;
+  ctx.lineJoin    = 'round';
+  ctx.stroke();
+}
+
+const SKIN_DEFS = {
+  clasica: {
+    label: 'CLÁSICA',
+    draw(ctx, ship) {
+      // Silueta clásica: triángulo blanco con muesca trasera
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth   = 1.5;
+      ctx.lineJoin    = 'round';
+      ctx.beginPath();
+      ctx.moveTo( 20,  0);   // nariz
+      ctx.lineTo(-12, -9);   // ala izquierda
+      ctx.lineTo( -7,  0);   // muesca trasera
+      ctx.lineTo(-12,  9);   // ala derecha
+      ctx.closePath();
+      ctx.stroke();
+      drawThrustFlame(ctx, ship);
+    },
+  },
+
+  neon: {
+    label: 'NEÓN',
+    draw(ctx, ship) {
+      ctx.lineJoin    = 'round';
+      ctx.strokeStyle = '#4dd2ff';
+      ctx.lineWidth   = 1.8;
+      ctx.shadowColor = '#4dd2ff';
+      ctx.shadowBlur  = 12;
+      ctx.beginPath();
+      ctx.moveTo( 20,  0);
+      ctx.lineTo(-12, -9);
+      ctx.lineTo( -7,  0);
+      ctx.lineTo(-12,  9);
+      ctx.closePath();
+      ctx.stroke();
+      // Núcleo más claro, sin brillo
+      ctx.shadowBlur  = 0;
+      ctx.strokeStyle = '#d9f8ff';
+      ctx.lineWidth   = 0.8;
+      ctx.stroke();
+      drawThrustFlame(ctx, ship, 'rgba(77, 210, 255, 0.9)');
+    },
+  },
+
+  retro: {
+    label: 'RETRO',
+    draw(ctx, ship) {
+      ctx.lineJoin    = 'round';
+      ctx.fillStyle   = 'rgba(255, 90, 40, 0.25)';
+      ctx.strokeStyle = '#ff6b3d';
+      ctx.lineWidth   = 1.8;
+      ctx.beginPath();
+      ctx.moveTo( 20,  0);
+      ctx.lineTo(-12, -9);
+      ctx.lineTo( -7,  0);
+      ctx.lineTo(-12,  9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Detalle interior en amarillo
+      ctx.strokeStyle = '#ffd94d';
+      ctx.lineWidth   = 1;
+      ctx.beginPath();
+      ctx.moveTo( 12,  0);
+      ctx.lineTo( -6, -4.5);
+      ctx.lineTo( -3,  0);
+      ctx.lineTo( -6,  4.5);
+      ctx.closePath();
+      ctx.stroke();
+      drawThrustFlame(ctx, ship, 'rgba(255, 107, 61, 0.9)');
+    },
+  },
+
+  fantasma: {
+    label: 'FANTASMA',
+    draw(ctx, ship) {
+      ctx.lineJoin    = 'round';
+      ctx.strokeStyle = 'rgba(190, 200, 255, 0.85)';
+      ctx.lineWidth   = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo( 20,  0);
+      ctx.lineTo(-12, -9);
+      ctx.lineTo( -7,  0);
+      ctx.lineTo(-12,  9);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawThrustFlame(ctx, ship, 'rgba(190, 200, 255, 0.7)');
+    },
+  },
+};
+
+const SKIN_IDS = Object.keys(SKIN_DEFS);
+const SKIN_STORAGE_KEY = 'asteroids.skin';
+
+function loadSelectedSkin() {
+  try {
+    const saved = localStorage.getItem(SKIN_STORAGE_KEY);
+    if (saved && SKIN_DEFS[saved]) return saved;
+  } catch (e) { /* almacenamiento no disponible */ }
+  return SKIN_IDS[0];
+}
+
+function saveSelectedSkin(id) {
+  try { localStorage.setItem(SKIN_STORAGE_KEY, id); } catch (e) { /* ignorar */ }
+}
+
+let selectedSkinId = loadSelectedSkin();
+let menuIndex = Math.max(0, SKIN_IDS.indexOf(selectedSkinId));
+
+// Dibuja una miniatura de la skin apuntando hacia arriba (para el menú)
+function drawSkinPreview(skinId, x, y, scale = 1) {
+  const skin = SKIN_DEFS[skinId];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-Math.PI / 2);
+  ctx.scale(scale, scale);
+  skin.draw(ctx, { thrusting: true });   // nave de mentira: solo se usa thrusting
+  ctx.restore();
+}
+
+function drawSkinMenu() {
+  const CARD_W = 150;
+  const CARD_H = 190;
+  const GAP    = 20;
+  const n      = SKIN_IDS.length;
+  const totalW = n * CARD_W + (n - 1) * GAP;
+  const x0     = (W - totalW) / 2;
+  const cardY  = 170;
+
+  ctx.textAlign = 'center';
+
+  ctx.fillStyle = '#fff';
+  ctx.font      = 'bold 46px monospace';
+  ctx.fillText('SKINS', W / 2, 110);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.font      = '16px monospace';
+  ctx.fillText('ELEGIR APARIENCIA DE LA NAVE', W / 2, 142);
+
+  for (let i = 0; i < n; i++) {
+    const id       = SKIN_IDS[i];
+    const skin     = SKIN_DEFS[id];
+    const x        = x0 + i * (CARD_W + GAP);
+    const selected = i === menuIndex;
+
+    if (selected) {
+      ctx.fillStyle = 'rgba(255,217,77,0.08)';
+      ctx.fillRect(x, cardY, CARD_W, CARD_H);
+    }
+    ctx.lineWidth   = selected ? 2 : 1;
+    ctx.strokeStyle = selected ? '#ffd94d' : 'rgba(255,255,255,0.25)';
+    ctx.strokeRect(x, cardY, CARD_W, CARD_H);
+
+    drawSkinPreview(id, x + CARD_W / 2, cardY + CARD_H / 2 - 14, 1.9);
+
+    ctx.fillStyle = selected ? '#ffd94d' : 'rgba(255,255,255,0.7)';
+    ctx.font      = '15px monospace';
+    ctx.fillText(skin.label, x + CARD_W / 2, cardY + CARD_H - 22);
+  }
+
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.font      = '16px monospace';
+  ctx.fillText('←  →  ELEGIR SKIN   —   ESPACIO PARA JUGAR', W / 2, H - 110);
+}
+
+function showMenu() {
+  state     = 'menu';
+  menuIndex = Math.max(0, SKIN_IDS.indexOf(selectedSkinId));
 }
 
 // Estrella fugaz: máximo una a la vez, con aparición periódica.
@@ -547,8 +715,21 @@ function killShip() {
 
 // ── Update ────────────────────────────────────────────────────────────────────
 function update(dt) {
-  if (state === 'gameover') {
+  if (state === 'menu') {
+    const n = SKIN_IDS.length;
+    if (pressed('ArrowLeft'))  menuIndex = (menuIndex - 1 + n) % n;
+    if (pressed('ArrowRight')) menuIndex = (menuIndex + 1) % n;
+    const id = SKIN_IDS[menuIndex];
+    if (id !== selectedSkinId) {
+      selectedSkinId = id;
+      saveSelectedSkin(id);
+    }
     if (pressed('Space')) initGame();
+    return;
+  }
+
+  if (state === 'gameover') {
+    if (pressed('Space')) showMenu();
     particles.forEach(p => p.update(dt));
     particles = particles.filter(p => !p.dead);
     return;
@@ -680,6 +861,12 @@ function drawHUD() {
     drawLifeIcon(W - 16 - i * 22, 18);
 
   drawPowerupTimers();
+
+  // Skin equipada
+  ctx.textAlign = 'left';
+  ctx.font      = '13px monospace';
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillText(`SKIN ${SKIN_DEFS[ship.skinId].label}`, 14, H - 14);
 }
 
 function drawOverlay(title, sub) {
@@ -696,6 +883,11 @@ function draw() {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
 
+  if (state === 'menu') {
+    drawSkinMenu();
+    return;
+  }
+
   particles.forEach(p => p.draw());
   asteroids.forEach(a => a.draw());
   pickups.forEach(p => p.draw());
@@ -705,7 +897,7 @@ function draw() {
   drawHUD();
 
   if (state === 'gameover')
-    drawOverlay('GAME OVER', `PUNTAJE: ${score}   —   ESPACIO PARA REINICIAR`);
+    drawOverlay('GAME OVER', `PUNTAJE: ${score}   —   ESPACIO PARA VOLVER AL MENÚ`);
 }
 
 // ── Loop principal ────────────────────────────────────────────────────────────
@@ -719,5 +911,5 @@ function loop(ts) {
   requestAnimationFrame(loop);
 }
 
-initGame();
+showMenu();
 requestAnimationFrame(loop);
