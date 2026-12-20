@@ -39,6 +39,8 @@ Luego visita `http://localhost:3000`.
 | Pequeño        | 100    |
 | Estrella fugaz | 150    |
 
+La skin **Morada** otorga el doble de puntos por cada asteroide destruido con las balas (incluida la estrella fugaz).
+
 ## Power-ups
 
 | Power-up       | Efecto                                                | Duración | Cómo obtenerlo                      |
@@ -55,7 +57,7 @@ Los power-ups se definen de forma declarativa en `POWERUP_DEFS` dentro de `game.
 
 ## Skins
 
-Todas las skins están disponibles desde el inicio y solo cambian la apariencia de la nave. Al abrir el juego (y al volver al menú tras un game over) se muestra el menú de selección: se elige con `←` `→` y se confirma con `Espacio` para comenzar la partida. La skin elegida se recuerda entre sesiones mediante `localStorage` y el HUD muestra la skin equipada.
+Todas las skins están disponibles desde el inicio. Por regla general solo cambian la apariencia de la nave; la excepción es **Morada**, que además es del doble de tamaño (visual y de colisión) y otorga puntos dobles. Al abrir el juego (y al volver al menú tras un game over) se muestra el menú de selección: se elige con `←` `→` y se confirma con `Espacio` para comenzar la partida. La skin elegida se recuerda entre sesiones mediante `localStorage` y el HUD muestra la skin equipada.
 
 | Skin     | Apariencia                         |
 | -------- | ---------------------------------- |
@@ -63,12 +65,13 @@ Todas las skins están disponibles desde el inicio y solo cambian la apariencia 
 | Neón     | Contorno cian con brillo           |
 | Retro    | Triángulo naranja/rojo con detalle |
 | Fantasma | Contorno punteado                  |
+| Morada   | Nave morada 2× (tamaño, colisión y puntos ×2) |
 
-Las skins se definen de forma declarativa en `SKIN_DEFS` dentro de `game.js`: agregar una nueva solo requiere añadir su entrada con `label` y `draw(ctx, ship)`.
+Las skins se definen de forma declarativa en `SKIN_DEFS` dentro de `game.js`: agregar una nueva solo requiere añadir su entrada con `label` y `draw(ctx, ship)`. Opcionalmente acepta `scale` (escala visual y de colisión, por defecto 1) y `scoreMultiplier` (multiplicador de puntos, por defecto 1).
 
 ## Características
 
-- Menú de skins al inicio: 4 apariencias de nave seleccionables con `←` `→` y `Espacio`
+- Menú de skins al inicio: 5 apariencias de nave seleccionables con `←` `→` y `Espacio`
 - 3 vidas con invencibilidad temporal al reaparecer (parpadeo)
 - Asteroides se parten en fragmentos más pequeños al ser destruidos
 - Partículas de explosión al destruir asteroides
