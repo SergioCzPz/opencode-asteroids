@@ -257,7 +257,8 @@ class Ship {
     this.angle  = -Math.PI / 2;
     this.vx     = 0;
     this.vy     = 0;
-    this.radius = 12;
+    const skin  = SKIN_DEFS[selectedSkinId] || SKIN_DEFS[SKIN_IDS[0]];
+    this.radius = 12 * (skin.scale || 1);   // escala de colisión según la skin
     this.thrusting     = false;
     this.invincible    = 3;
     this.shootCooldown = 0;
@@ -297,13 +298,14 @@ class Ship {
   tryShoot() {
     if (this.shootCooldown > 0 || this.dead) return [];
     this.shootCooldown = 0.2;
-    const NOSE = 21;
+    const scale = this.radius / 12;   // 1 para naves normales, 2 para la skin morada
+    const NOSE  = 21 * scale;
     const ox = this.x + Math.cos(this.angle) * NOSE;
     const oy = this.y + Math.sin(this.angle) * NOSE;
 
     // Triple disparo: 3 balas paralelas en línea transversal (una al morro y dos a los lados)
     if (activePowerups.has('tripleShot')) {
-      const SPREAD = 10;
+      const SPREAD = 10 * scale;
       const px = Math.cos(this.angle + Math.PI / 2);
       const py = Math.sin(this.angle + Math.PI / 2);
       return [
@@ -327,6 +329,7 @@ class Ship {
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.rotate(this.angle);
+      ctx.scale(skin.scale || 1, skin.scale || 1);
       skin.draw(ctx, this);
       ctx.restore();
     }
@@ -334,6 +337,7 @@ class Ship {
     // Anillo del escudo activo
     if (this.shield) {
       const hit = this.shieldFlash > 0;
+      const ringScale = this.radius / 12;
       ctx.save();
       ctx.translate(this.x, this.y);
       ctx.rotate(this.shieldRot);
@@ -341,15 +345,15 @@ class Ship {
       ctx.lineWidth   = hit ? 3 : 2;
 
       ctx.beginPath();
-      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.arc(0, 0, 20 * ringScale, 0, Math.PI * 2);
       ctx.stroke();
 
       // Segmentos giratorios para dar sensación de energía
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * 16, Math.sin(a) * 16);
-        ctx.lineTo(Math.cos(a) * 20, Math.sin(a) * 20);
+        ctx.moveTo(Math.cos(a) * 16 * ringScale, Math.sin(a) * 16 * ringScale);
+        ctx.lineTo(Math.cos(a) * 20 * ringScale, Math.sin(a) * 20 * ringScale);
         ctx.stroke();
       }
 
@@ -584,6 +588,39 @@ const SKIN_DEFS = {
       drawThrustFlame(ctx, ship, 'rgba(190, 200, 255, 0.7)');
     },
   },
+
+  // Skin especial: nave morada del doble de tamaño (visual y colisión) que
+  // otorga puntos dobles. Es la única skin con `scale` y `scoreMultiplier`.
+  morada: {
+    label: 'MORADA',
+    scale: 2,
+    scoreMultiplier: 2,
+    draw(ctx, ship) {
+      ctx.lineJoin    = 'round';
+      ctx.fillStyle   = 'rgba(178, 107, 255, 0.22)';
+      ctx.strokeStyle = '#b26bff';
+      ctx.lineWidth   = 1.8;
+      ctx.beginPath();
+      ctx.moveTo( 20,  0);
+      ctx.lineTo(-12, -9);
+      ctx.lineTo( -7,  0);
+      ctx.lineTo(-12,  9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Detalle interior en violeta claro
+      ctx.strokeStyle = '#e0c8ff';
+      ctx.lineWidth   = 1;
+      ctx.beginPath();
+      ctx.moveTo( 12,  0);
+      ctx.lineTo( -6, -4.5);
+      ctx.lineTo( -3,  0);
+      ctx.lineTo( -6,  4.5);
+      ctx.closePath();
+      ctx.stroke();
+      drawThrustFlame(ctx, ship, 'rgba(178, 107, 255, 0.9)');
+    },
+  },
 };
 
 const SKIN_IDS = Object.keys(SKIN_DEFS);
@@ -604,21 +641,30 @@ function saveSelectedSkin(id) {
 let selectedSkinId = loadSelectedSkin();
 let menuIndex = Math.max(0, SKIN_IDS.indexOf(selectedSkinId));
 
+// Multiplicador de puntaje según la skin equipada (MORADA otorga ×2).
+function skinScoreMultiplier(ship) {
+  const skin = SKIN_DEFS[ship.skinId] || SKIN_DEFS[SKIN_IDS[0]];
+  return skin.scoreMultiplier || 1;
+}
+
 // Dibuja una miniatura de la skin apuntando hacia arriba (para el menú)
 function drawSkinPreview(skinId, x, y, scale = 1) {
   const skin = SKIN_DEFS[skinId];
+  // Las skins con `scale` propio (MORADA, 2×) se compensan en parte para que
+  // la vista previa quepa en la tarjeta pero siga viéndose más grande.
+  const fit = skin.scale ? scale * Math.sqrt(skin.scale) : scale;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-Math.PI / 2);
-  ctx.scale(scale, scale);
+  ctx.scale(fit, fit);
   skin.draw(ctx, { thrusting: true });   // nave de mentira: solo se usa thrusting
   ctx.restore();
 }
 
 function drawSkinMenu() {
-  const CARD_W = 150;
+  const CARD_W = 128;
   const CARD_H = 190;
-  const GAP    = 20;
+  const GAP    = 16;
   const n      = SKIN_IDS.length;
   const totalW = n * CARD_W + (n - 1) * GAP;
   const x0     = (W - totalW) / 2;
@@ -811,7 +857,7 @@ function update(dt) {
       if (!a.dead && !b.dead && dist(b, a) < a.radius) {
         b.dead = true;
         a.dead = true;
-        score += a.points;
+        score += a.points * skinScoreMultiplier(ship);
         explode(a.x, a.y, a.kind === 'estrella' ? 14 : a.size * 5);
         newAsteroids.push(...a.split());
         onAsteroidDestroyed(a);
